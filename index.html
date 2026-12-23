@@ -1,0 +1,30 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Подарок</title>
+<style>body{display:grid;place-items:center;min-height:100dvh;background:#101e31;color:#fff4db;font:21px Georgia;margin:0;text-align:center}p{max-width:22em;margin:20px;line-height:1.55}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}button{background:#ffcf91;color:#172131;padding:14px 26px;border-radius:22px;border:none;font:16px system-ui}</style>
+<div><p id="msg">Чтобы открыть подарок, отсканируй QR-код на открытке.</p><button hidden onclick="location.reload()">Попробовать ещё раз</button></div>
+<script>
+const message=document.querySelector('#msg')
+async function openGift(){
+ const token=location.hash.slice(1)
+ if(!token)return
+ try{
+ const raw=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')),x=>x.charCodeAt(0))
+ const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
+ message.textContent='Открываю подарок…'
+ const res=await fetch('gift.bin',{cache:'no-store'})
+ if(!res.ok)throw Error()
+ const a=new Uint8Array(await res.arrayBuffer())
+ const data=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},k,a.slice(12)))
+ const end=data.indexOf(10)
+ let {html,files}=JSON.parse(new TextDecoder().decode(data.slice(0,end))),offset=end+1
+ for(const [name,type,len] of files){
+ const url=URL.createObjectURL(new Blob([data.subarray(offset,offset+len)],{type}))
+ offset+=len
+ html=html.replaceAll('"'+name+'"','"'+url+'"')
+ }
+ const frame=document.createElement('iframe');frame.title='Подарок';frame.allowFullscreen=true;frame.srcdoc=html
+ document.body.replaceChildren(frame)
+ }catch{message.textContent='Не удалось открыть подарок. Проверь интернет и отсканируй код ещё раз.';document.querySelector('button').hidden=false}
+}
+window.onhashchange=()=>location.reload()
+openGift()
+</script></html>
